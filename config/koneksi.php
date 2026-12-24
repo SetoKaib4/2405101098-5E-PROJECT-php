@@ -1,10 +1,16 @@
 <?php
 
-const DB_HOST = 'localhost';
+// Isi password lewat config/koneksi.local.php (salin dari koneksi.local.example.php).
+// File itu masuk .gitignore sehingga password tidak ikut ter-upload.
+if (is_file(__DIR__ . '/koneksi.local.php')) {
+    require __DIR__ . '/koneksi.local.php';
+}
+
+const DB_HOST = '127.0.0.1';
 const DB_PORT = '5432';
 const DB_NAME = 'reionia_db';
 const DB_USER = 'postgres';
-const DB_PASS = 'Tehgelas123';
+defined('DB_PASS') || define('DB_PASS', '');
 
 function db(): PDO
 {

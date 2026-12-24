@@ -154,3 +154,57 @@ footer{border-top:1px solid var(--line);padding:50px 5vw 24px;margin-top:40px}
   .tabs{gap:6px}
   .tabs a{padding:8px 10px;font-size:10px}
 }
+
+/* Kategori: satu baris, geser ke samping */
+.cats{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:2px;cursor:grab;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.cats a{flex:0 0 clamp(200px,24vw,280px);white-space:nowrap;user-select:none}
+.cats.dragging{cursor:grabbing}
+.cats.dragging a{cursor:grabbing}
+/* Pagination */
+.pager{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:36px}
+.pager button{background:none;color:var(--white);border:1px solid var(--line);padding:10px 14px;cursor:pointer}
+.pager button:hover:not(:disabled),.pager button.on{background:var(--red);border-color:var(--red)}
+.pager button:disabled{opacity:.35;cursor:default}
+/* Ikon troli dan tombol masuk */
+.nav nav .nav-cart{display:inline-flex;align-items:center;gap:4px}
+.nav-cart svg,.nav-login svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav nav .nav-login{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--white);border-radius:999px;padding:6px 14px}
+.nav nav .nav-login:hover{border-color:var(--red)}
+.nav nav [hidden]{display:none}
+
+/* Ikon akun bulat + pop up (user yang sudah login) */
+.acc-wrap{position:relative;order:4}
+.nav nav .nav-login.round{justify-content:center;width:36px;height:36px;padding:0;border-radius:50%}
+.nav-login.round span{display:none}
+.acc-menu{position:absolute;top:calc(100% + 10px);right:0;min-width:160px;background:var(--black);border:1px solid var(--line);z-index:20}
+.acc-menu a,.acc-menu button{display:block;width:100%;padding:12px 16px;background:none;border:0;color:var(--white);font:inherit;text-transform:uppercase;letter-spacing:inherit;text-align:left;cursor:pointer}
+.acc-menu a:hover,.acc-menu button:hover{background:var(--char)}
+.acc-menu[hidden]{display:none}
+@media(max-width:900px){.acc-menu{left:0;right:auto}}
+
+/* Admin: menu di kiri, tersusun ke bawah */
+.admin-layout{display:flex;gap:24px;align-items:flex-start}
+.admin-main{flex:1;min-width:0}
+.admin-layout .tabs{order:-1;flex:0 0 210px;flex-direction:column;flex-wrap:nowrap;position:sticky;top:90px;background:var(--char);border:1px solid var(--line);padding:10px;margin:0}
+.admin-layout .tabs a{border-color:transparent}
+.admin-layout .tabs a:hover{border-color:var(--red)}
+#dashPanels{display:grid;gap:14px;margin-bottom:14px}
+.dash-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.dash-two p{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.chart{width:100%;height:auto}
+.chart text{fill:#999;font-size:11px}
+.legend i{display:inline-block;width:10px;height:10px;background:var(--white);margin:0 6px 0 12px}
+.legend i.red{background:var(--red)}
+.box[hidden]{display:none}
+@media(max-width:900px){.admin-layout{flex-direction:column;align-items:stretch}.admin-layout .tabs{order:-1;position:static;flex:none}}
+
+/* Foto produk (dari REIONIA-PRODUCT-IMAGE-FIX) */
+.card .img{height:auto;aspect-ratio:4/5}
+.card .img img{object-fit:cover;padding:0}
+
+/* Footer 4 kolom dan halaman info */
+.foot-grid{grid-template-columns:2fr 1fr 1fr 1fr}
+.info-page{max-width:820px}
+.info-page h3{font-size:22px;margin:26px 0 8px}
+.info-page p{color:#bbb;line-height:1.7}
+@media(max-width:900px){.foot-grid{grid-template-columns:1fr}}

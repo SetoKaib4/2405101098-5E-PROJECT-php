@@ -307,7 +307,16 @@ try {
             if (!$user) out(['ok' => false, 'error' => 'Belum login.'], 401);
             $pdo->beginTransaction();
             try {
-                $user['role'] === 'admin' ? saveAdmin($pdo, body()) : saveCustomer($pdo, $user, body());
+                if ($user['role'] === 'admin') {
+                    $b = body();
+                    saveAdmin($pdo, $b);
+                    if (isset($b['user'])) {
+                        $pdo->prepare('UPDATE users SET name = ?, phone = ? WHERE id = ?')
+                            ->execute([trim((string)$b['user']['name']), trim((string)$b['user']['phone']), $user['id']]);
+                    }
+                } else {
+                    saveCustomer($pdo, $user, body());
+                }
                 $pdo->commit();
             } catch (Throwable $e) {
                 $pdo->rollBack();

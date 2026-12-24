@@ -35,7 +35,21 @@ const PRODUCT_COLOR_IMAGES = {
   5: { Black: 'assets/images/products/utility-bag-black.jpg' },
 };
 const PRODUCT_IMAGES = Object.fromEntries(Object.entries(PRODUCT_COLOR_IMAGES).map(([id, variants]) => [id, Object.values(variants)[0]]));
-const productImage = (product, color = product?.colors?.[0]) => product?.photoByColor?.[color] || PRODUCT_COLOR_IMAGES[product?.id]?.[color] || product?.photo || PRODUCT_IMAGES[product?.id] || '';
+// Foto dicocokkan dari nama file: nama-produk-warna.jpg atau nama-produk.jpg
+const ASSET_FILES = new Set(["cargo-black", "cargo-olive", "cargo-pants-black", "cargo-pants-olive", "crewneck-charcoal", "crossbody-bag-black", "essential-tee-black", "essential-tee-white", "flame-graphic-tee", "graphic-tee-black", "graphic-tee-charcoal", "hoodie-black", "hoodie-burgundy", "hoodie-red", "logo-beanie-black", "logo-belt-black", "logo-cap-black", "longsleeve-black", "longsleeve-white", "overshirt-charcoal", "oversized-tee-black", "oversized-tee-white", "star-pendant-necklace", "tactical-vest-black", "track-jacket-black-red", "track-pants-black-red", "utility-backpack-black", "utility-bag-black", "utility-shorts-black", "varsity-jacket-red-black", "washed-tee-charcoal", "wide-denim-charcoal", "zip-hoodie-black"]);
+const slug = (text) => String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const assetImage = (product, color) => {
+  const name = [`${slug(product?.name)}-${slug(color)}`, slug(product?.name)].find((item) => ASSET_FILES.has(item));
+  return name ? `assets/images/products/${name}.jpg?v=2` : '';
+};
+// Urutan: foto yang diunggah admin, lalu file di assets, lalu bawaan lama.
+// ?v=3 memaksa browser mengambil ulang foto assets, bukan memakai cache lama
+const productImage = (product, color) => {
+  const src = rawImage(product, color);
+  return src.startsWith('assets/') && !src.includes('?') ? `${src}?v=3` : src;
+};
+const rawImage = (product, color = product?.colors?.[0]) => [product?.photoByColor?.[color], product?.photo].find((src) => src?.startsWith('data:'))
+  || assetImage(product, color) || product?.photoByColor?.[color] || PRODUCT_COLOR_IMAGES[product?.id]?.[color] || product?.photo || PRODUCT_IMAGES[product?.id] || '';
 
 const seed = () => ({
   cats: ['Tees', 'Hoodie', 'Pants', 'Bags'],
@@ -85,7 +99,7 @@ const save = () => {
   const user = db.users.find((item) => item.id === db.session);
   if (!user) return Promise.resolve({ ok: true });
   const payload = user.role === 'admin'
-    ? { cats: db.cats, products: db.products, orders: db.orders }
+    ? { cats: db.cats, products: db.products, orders: db.orders, user: { name: user.name, phone: user.phone } }
     : { user: { name: user.name, phone: user.phone, addresses: user.addresses || [] }, orders: db.orders.filter((order) => order.uid === user.id) };
   saveChain = saveChain
     .then(() => api('save', payload))
@@ -118,7 +132,30 @@ function updateNav() {
     accountLink.href = !me() ? 'login.php' : isAdmin() ? 'admin.php' : 'account.php';
     accountLink.setAttribute('aria-label', !me() ? 'Masuk' : isAdmin() ? 'Dashboard Admin' : 'Akun Saya');
     accountLink.title = !me() ? 'Masuk' : isAdmin() ? 'Dashboard Admin' : 'Akun Saya';
+    const text = $('#navAccText');
+    if (text) text.textContent = !me() ? 'Masuk' : isAdmin() ? 'Admin' : 'Akun Saya';
+    const register = $('#navReg');
+    if (register) register.hidden = Boolean(me());
+    if (me()) setupAccountMenu(accountLink);
   }
+}
+// User biasa: ikon akun bulat dengan pop up Setting dan Log out.
+function setupAccountMenu(button) {
+  if ($('#accMenu')) return;
+  button.classList.add('round');
+  button.setAttribute('aria-haspopup', 'true');
+  button.setAttribute('aria-expanded', 'false');
+  const wrap = document.createElement('div');
+  wrap.className = 'acc-wrap';
+  button.before(wrap);
+  wrap.append(button);
+  wrap.insertAdjacentHTML('beforeend', '<div class="acc-menu" id="accMenu" hidden>' + (isAdmin() ? '<a href="admin.php">Admin</a>' : '') + '<a href="account.php">Setting</a><button type="button" id="navLogout">Log out</button></div>');
+  const menu = $('#accMenu');
+  const setOpen = (open) => { menu.hidden = !open; button.setAttribute('aria-expanded', String(open)); };
+  button.addEventListener('click', (e) => { e.preventDefault(); setOpen(menu.hidden); });
+  document.addEventListener('click', (e) => { if (!wrap.contains(e.target)) setOpen(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+  $('#navLogout').addEventListener('click', () => { api('logout', {}).finally(() => { localStorage.removeItem(CART_KEY); location.href = 'index.php'; }); });
 }
 function guardPage() {
   const protectedPages = ['account', 'checkout', 'payment', 'order'];
@@ -129,7 +166,6 @@ function guardPage() {
     location.href = me() ? 'index.php' : 'login.php';
     return false;
   }
-  if (page === 'account' && isAdmin()) { location.href = 'admin.php'; return false; }
   return true;
 }
 function card(product) {
@@ -143,11 +179,30 @@ const badge = (status) => `<span class="badge ${['Selesai', 'Diproses', 'Dikirim
 const timeline = (status) => { const index = STATUS.indexOf(status); return `<div class="timeline">${STATUS.map((item, key) => `<div class="${key <= index ? 'done' : ''}">${item}</div>`).join('')}</div>`; };
 const paidOrders = () => db.orders.filter((order) => ['Diproses', 'Dikirim', 'Selesai'].includes(order.status));
 
+// Geser baris dengan klik-tahan mouse (di HP cukup swipe).
+function dragScroll(row) {
+  let startX = 0, startLeft = 0, down = false, moved = false;
+  row.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    down = true; moved = false; startX = e.clientX; startLeft = row.scrollLeft;
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!down) return;
+    const dx = e.clientX - startX;
+    if (Math.abs(dx) > 5) { moved = true; row.classList.add('dragging'); }
+    if (moved) row.scrollLeft = startLeft - dx;
+  });
+  window.addEventListener('pointerup', () => { down = false; row.classList.remove('dragging'); });
+  row.addEventListener('click', (e) => { if (moved) { e.preventDefault(); moved = false; } }, true);
+  row.addEventListener('dragstart', (e) => e.preventDefault());
+}
+
 /* ---------- Halaman publik: konten diisi ke elemen HTML yang sudah tersedia ---------- */
 function initHome() {
   const products = db.products.filter((product) => product.active);
   const categories = $('#homeCategories');
-  if (categories) categories.innerHTML = db.cats.map((category) => `<a href="shop.php?category=${encodeURIComponent(category)}">${esc(category)} →</a>`).join('');
+  if (categories) categories.innerHTML = db.cats.map((category) => `<a href="shop.php?category=${encodeURIComponent(category)}">${esc(category)}</a>`).join('');
+  if (categories) dragScroll(categories);
   const featured = $('#newArrivals');
   if (featured) featured.innerHTML = [...products].slice(-4).reverse().map(card).join('');
   const best = $('#bestSellers');
@@ -159,6 +214,8 @@ function initShop() {
   if (!categorySelect) return;
   categorySelect.innerHTML = '<option value="">Semua kategori</option>' + db.cats.map((item) => `<option value="${esc(item)}">${esc(item)}</option>`).join('');
   categorySelect.value = category;
+  const PER_PAGE = 15;
+  let currentPage = 1;
   const filter = () => {
     const query = ($('#fQ')?.value || '').toLowerCase();
     const cat = categorySelect.value;
@@ -167,11 +224,28 @@ function initShop() {
     let list = db.products.filter((product) => product.active && product.name.toLowerCase().includes(query) && (!cat || product.cat === cat) && (!size || product.colors.some((color) => stockFor(product, color)[size] > 0)));
     if (sort) list.sort((a, b) => sort === 'asc' ? a.price - b.price : b.price - a.price);
     const grid = $('#shopGrid');
-    if (grid) grid.innerHTML = list.map(card).join('') || '<p class="muted">Produk tidak ditemukan.</p>';
+    const totalPages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+    currentPage = Math.min(currentPage, totalPages);
+    const shown = list.slice((currentPage - 1) * PER_PAGE, currentPage * PER_PAGE);
+    const pager = $('#pager');
+    if (pager) {
+      const button = (num, label, off) => `<button type="button" data-page-num="${num}"${num === currentPage && label === num ? ' class="on" aria-current="page"' : ''}${off ? ' disabled' : ''}>${label}</button>`;
+      pager.innerHTML = totalPages < 2 ? '' : button(currentPage - 1, 'Sebelumnya', currentPage === 1)
+        + Array.from({ length: totalPages }, (_, i) => button(i + 1, i + 1)).join('')
+        + button(currentPage + 1, 'Berikutnya', currentPage === totalPages);
+    }
+    if (grid) grid.innerHTML = shown.map(card).join('') || '<p class="muted">Produk tidak ditemukan.</p>';
     const count = $('#resCount');
     if (count) count.textContent = `${list.length} produk`;
   };
-  ['#fQ', '#fCat', '#fSize', '#fSort'].forEach((selector) => $(selector)?.addEventListener('input', filter));
+  ['#fQ', '#fCat', '#fSize', '#fSort'].forEach((selector) => $(selector)?.addEventListener('input', () => { currentPage = 1; filter(); }));
+  $('#pager')?.addEventListener('click', (e) => {
+    const target = e.target.closest('[data-page-num]');
+    if (!target) return;
+    currentPage = Number(target.dataset.pageNum);
+    filter();
+    $('#shopGrid')?.closest('section')?.scrollIntoView({ behavior: 'smooth' });
+  });
   filter();
 }
 let selectedVariant = { size: '', color: '' };
@@ -240,6 +314,11 @@ function initPayment() {
 function initAccount() {
   if (!me()) return;
   const user = me();
+  if (isAdmin()) {
+    // Admin hanya perlu pengaturan profil
+    $('#accountOrderRows').closest('.box').hidden = true;
+    $('#addressList').closest('.box').hidden = true;
+  }
   const orders = db.orders.filter((order) => order.uid === user.id).reverse();
   $('#profileName').value = user.name || '';
   $('#profileEmail').value = user.email || '';
@@ -278,13 +357,52 @@ function adminTabs(active) {
     ['admin-customers.php', 'Pelanggan', 'admin-customers'], ['admin-reports.php', 'Laporan', 'admin-reports'],
   ];
   const host = $('#adminTabs');
+  const wrap = host?.parentElement;
+  if (wrap && !wrap.classList.contains('admin-layout')) {
+    const content = document.createElement('div');
+    content.className = 'admin-main';
+    content.append(...[...wrap.children].filter((el) => el !== host));
+    wrap.classList.add('admin-layout');
+    wrap.append(content, host);
+  }
   if (host) host.innerHTML = tabs.map(([href, label, key]) => `<a href="${href}" class="${key === active ? 'on' : ''}">${label}</a>`).join('');
 }
 function initAdminDashboard() {
   adminTabs('admin');
   const low = db.products.flatMap((product) => product.colors.flatMap((color) => SIZES.filter((size) => stockFor(product, color)[size] > 0 && stockFor(product, color)[size] <= 3).map((size) => `${product.name} / ${color} (${size}): ${stockFor(product, color)[size]}`)));
+  const paid = paidOrders();
+  const count = (status) => db.orders.filter((order) => order.status === status).length;
+  const cards = [
+    ['Total Pendapatan', rp(paid.reduce((sum, o) => sum + Number(o.total), 0)), `${paid.length} pesanan dibayar`],
+    ['Total Pesanan', db.orders.length, `${count('Menunggu Pembayaran')} menunggu pembayaran`],
+    ['Perlu Verifikasi', count('Menunggu Verifikasi'), 'Cek menu Pembayaran'],
+    ['Pelanggan', db.users.filter((u) => u.role === 'customer').length, `${db.products.filter((p) => p.active).length} produk aktif`],
+  ];
   const stats = $('#adminStats');
-  if (stats) stats.innerHTML = `<div class="stat"><b>${db.orders.filter((order) => order.status === 'Menunggu Pembayaran').length}</b><small>Pesanan baru</small></div><div class="stat"><b>${db.orders.filter((order) => order.status === 'Menunggu Verifikasi').length}</b><small>Menunggu verifikasi</small></div><div class="stat"><b>${rp(paidOrders().reduce((sum, order) => sum + order.total, 0))}</b><small>Pendapatan</small></div><div class="stat"><b>${low.length}</b><small>Stok menipis (≤3)</small></div>`;
+  if (!stats) return;
+  stats.innerHTML = cards.map(([label, value, note]) => `<div class="stat"><small>${label}</small><b>${value}</b><small>${note}</small></div>`).join('');
+
+  // Grafik 10 hari terakhir
+  const key = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const days = Array.from({ length: 10 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 9 + i); return key(d); });
+  const perDay = (list) => days.map((day) => list.filter((o) => String(o.date).slice(0, 10) === day).length);
+  const all = perDay(db.orders);
+  const done = perDay(paid);
+  const max = Math.max(4, ...all);
+  const x = (i) => 30 + i * 62;
+  const y = (v) => 190 - (v / max) * 170;
+  const area = (values, color) => {
+    const line = values.map((v, i) => `${i ? 'L' : 'M'}${x(i)} ${y(v)}`).join(' ');
+    return `<path d="${line} L${x(9)} 190 L${x(0)} 190Z" fill="${color}" fill-opacity=".25"/><path d="${line}" fill="none" stroke="${color}" stroke-width="2.5"/>`;
+  };
+  const grid = [0, .5, 1].map((f) => `<line x1="30" x2="588" y1="${y(max * f)}" y2="${y(max * f)}" stroke="#444"/><text x="0" y="${y(max * f) + 4}">${Math.round(max * f)}</text>`).join('');
+  const labels = days.map((d, i) => `<text x="${x(i)}" y="210" text-anchor="middle">${d.slice(8)}/${d.slice(5, 7)}</text>`).join('');
+  const recent = [...db.orders].slice(-5).reverse().map((o) => `<p><span>${esc(o.id)} · ${rp(o.total)}</span>${badge(o.status)}</p>`).join('');
+  const sales = {}; // sama seperti Laporan: hanya pesanan yang sudah dibayar
+  paid.forEach((o) => o.items.forEach((item) => { sales[item.name] = (sales[item.name] || 0) + Number(item.qty); }));
+  const top = Object.entries(sales).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, qty]) => `<p><span>${esc(name)}</span><b>${qty} pcs</b></p>`).join('');
+  $('#dashPanels')?.remove();
+  stats.insertAdjacentHTML('afterend', `<div id="dashPanels"><div class="box"><h3>Analisis Pesanan</h3><p class="legend"><i></i>Pesanan masuk <i class="red"></i>Dibayar</p><svg class="chart" viewBox="0 0 600 215" role="img" aria-label="Grafik pesanan 10 hari terakhir">${grid}${area(all, '#F5F5F5')}${area(done, '#C8202F')}${labels}</svg></div><div class="dash-two"><div class="box"><h3>Pesanan Terbaru</h3>${recent || '<p class="muted">Belum ada pesanan.</p>'}</div><div class="box"><h3>Produk Terlaris</h3>${top || '<p class="muted">Belum ada penjualan.</p>'}</div></div></div>`);
   const lowList = $('#lowStockList');
   if (lowList) lowList.innerHTML = low.length ? low.map((item) => `<p>${esc(item)}</p>`).join('') : '<p class="muted">Semua stok aman.</p>';
 }
