@@ -9,7 +9,7 @@ const DB_HOST = '127.0.0.1';
 const DB_PORT = '5432';
 const DB_NAME = 'reionia_db';
 const DB_USER = 'postgres';
-defined('DB_PASS') || define('DB_PASS', '');
+defined('DB_PASS') || define('DB_PASS', 'Tehgelas123');
 
 function db(): PDO
 {

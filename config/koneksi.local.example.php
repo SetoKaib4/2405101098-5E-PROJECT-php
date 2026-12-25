@@ -1,2 +1,2 @@
 <?php
-define('DB_PASS', 'isi_password_postgresql');
+define('DB_PASS', 'Tehgelas123');
