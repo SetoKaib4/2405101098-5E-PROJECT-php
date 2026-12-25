@@ -1,6 +1,6 @@
 <?php
 
-// Isi password lewat config/koneksi.local.php (salin dari koneksi.local.example.php).
+// Isi password postgresql lewat config/koneksi.local.php di defined DB PASS yang kedua (salin dari koneksi.local.example.php).
 if (is_file(__DIR__ . '/koneksi.local.php')) {
     require __DIR__ . '/koneksi.local.php';
 }
