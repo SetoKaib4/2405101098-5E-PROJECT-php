@@ -1,7 +1,6 @@
 <?php
 
 // Isi password lewat config/koneksi.local.php (salin dari koneksi.local.example.php).
-// File itu masuk .gitignore sehingga password tidak ikut ter-upload.
 if (is_file(__DIR__ . '/koneksi.local.php')) {
     require __DIR__ . '/koneksi.local.php';
 }
